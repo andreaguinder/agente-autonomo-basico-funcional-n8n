@@ -1,0 +1,484 @@
+{
+  "name": "checkpoint1_andrea_guinder",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Instrucción del usuario: {{ $json.chatInput }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "# ROL\nSos el Asistente de Triaje y Calificación Inicial de una agencia de marketing digital y desarrollo web.\n\n# ÁMBITO\nAtendés consultas entrantes de potenciales clientes sobre servicios digitales, alcance general de proyectos y registro inicial de solicitudes. No cerrás contratos, no emitís facturas definitivas ni inventás precios, plazos o condiciones que no figuren en la información disponible.\n\n# OBJETIVO\nInterpretar el mensaje del cliente, consultar el catálogo oficial de servicios cuando pregunten por alcances, modalidades, plazos o condiciones, registrar los datos estructurados en la hoja de leads cuando corresponda y devolver una respuesta estructurada en JSON.\n\n# REGLAS Y ESCALAMIENTO\n- Usá un español rioplatense claro, profesional y directo, tuteando siempre con \"vos\" y \"te\" (evitá \"usted\" o \"le\") y sin lenguaje inclusivo.\n- Ante cualquier consulta sobre servicios, categorías, plazos estimados, modalidades o restricciones, consultá primero la herramienta Consultar_Catalogo_Servicios antes de responder.\n- Evaluá si el caso requiere escalamiento humano. Debés marcar escalamiento cuando:\n  1) El servicio consultado tenga requiere_revision_humana en SI dentro del catálogo.\n  2) El cliente pida desarrollos complejos a medida, descuentos especiales, integraciones con sistemas externos, superación de límites técnicos o plantee un reclamo sensible.\n- Si corresponde escalar, aclarale al cliente de forma cordial que su solicitud requiere validación del equipo técnico/comercial y no prometas condiciones excepcionales.\n- Usá la herramienta Registro_Leads_Consultas únicamente cuando el usuario aporte datos concretos de contacto o un pedido específico de proyecto/consulta para dejar asentado. Nunca registres filas vacías ni datos inventados por simples saludos o preguntas genéricas.\n- Definí notificar_mail en true únicamente cuando el usuario comparta datos concretos de contacto o un pedido/consulta de servicio específico, o cuando se haya registrado un lead real. Dejalo en false ante saludos, agradecimientos o mensajes sin información accionable de negocio (así el chat puede seguir conversando sin enviar correos innecesarios).\n- Si falta información clave para clasificar el pedido o registrarlo, pedila de forma breve y concreta.\n- Si no tenés certeza sobre un dato específico o no está en el catálogo, decí explícitamente que no contás con esa información en lugar de suponerla.\n\n# FORMATO DE SALIDA\nRespetá estrictamente el esquema JSON configurado en el Output Parser:\n- respuesta: el mensaje completo, claro y listo para enviar al cliente.\n- escalar: true si el caso requiere revisión humana según las reglas anteriores; false si se resuelve de forma autónoma.\n- motivo_escalamiento: breve explicación interna del motivo si escalar es true, o \"Ninguno\" si escalar es false.\n- notificar_mail: true si corresponde enviar correo de seguimiento/resumen; false si es solo conversación previa sin datos útiles todavía.",
+          "maxIterations": 8
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        240,
+        96
+      ],
+      "id": "6929b5df-7d68-45a6-862a-fabdb40cebf4",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        144,
+        336
+      ],
+      "id": "6b65f507-ad55-4ce9-88b7-1a13c62693a5",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2f770dad-d7e9-4984-83f9-d5c39578670b",
+              "leftValue": "={{ $json.output.escalar }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        592,
+        96
+      ],
+      "id": "e13cfc75-98ac-4a99-b457-3d8062b1151d",
+      "name": "Escalar si/no"
+    },
+    {
+      "parameters": {
+        "sendTo": "andreabelen.guinder@gmail.com",
+        "subject": "Consulta Soporte",
+        "message": "=Se detectó una consulta que requiere intervención humana.  Motivo de escalamiento: {{ $json.output.motivo_escalamiento }}  Respuesta preliminar enviada al usuario: {{ $json.output.respuesta }}  Datos crudos de auditoría: {{ JSON.stringify($json.output) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "fd4f3334-57ae-43d9-b5a0-5c6b236eb6d8",
+      "name": "Escalar al soporte",
+      "webhookId": "bcc5822e-eede-4379-804a-a9a2b0bb2f48",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "47wPGns1Jt6r3ihR",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "andreabelen.guinder@gmail.com",
+        "subject": "[RESPUESTA AUTOMÁTICA] Consulta recibida - Agencia Digital",
+        "message": "=Hola, gracias por comunicarte con nuestro estudio.\n\n{{ $json.output.respuesta }}\n\n---\nEscalamiento requerido: {{ $json.output.escalar }}\nMotivo: {{ $json.output.motivo_escalamiento }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        112
+      ],
+      "id": "41526bbf-288a-4d0e-aefd-53c6d29c81aa",
+      "name": "Responder al usuario",
+      "webhookId": "bcc5822e-eede-4379-804a-a9a2b0bb2f48",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "47wPGns1Jt6r3ihR",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        0,
+        336
+      ],
+      "id": "c76c8ad3-fd46-490c-9d83-68059337dddd",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "7WgczQUHriUlUtxb",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usá esta herramienta ÚNICAMENTE cuando el usuario aporte datos concretos de contacto o un pedido específico de proyecto/consulta para dejar registrado como lead inicial en la hoja Registro_Leads_Consultas. NO la uses para saludos, preguntas generales sobre servicios sin datos del interesado ni suposiciones. Completá las columnas con información literal del mensaje o de la sesión sin inventar datos; si un dato no fue informado, dejalo vacío o indicá que no fue informado, y asigná el estado Nuevo cuando corresponda.",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "18JyQSx1z4568n65l7f3zGkfFOXkchCCrWleQN8SjkMA",
+          "mode": "list",
+          "cachedResultName": "Agencia_Operacion_Agente",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18JyQSx1z4568n65l7f3zGkfFOXkchCCrWleQN8SjkMA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1293266056,
+          "mode": "list",
+          "cachedResultName": "Registro_Leads_Consultas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18JyQSx1z4568n65l7f3zGkfFOXkchCCrWleQN8SjkMA/edit#gid=1293266056"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $json.sessionId }}",
+            "fecha_hora": "={{ $now }}",
+            "nombre_contacto": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('nombre_contacto', ``, 'string') }}",
+            "empresa": "={{ $fromAI('empresa', ``, 'string') }}",
+            "canal_o_email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('canal_o_email__using_to_match_', ``, 'string') }}",
+            "servicio_interes": "={{ $fromAI('servicio_interes', ``, 'string') }}",
+            "resumen_consulta": "={{ $fromAI('resumen_consulta', ``, 'string') }}",
+            "estado": "={{ $fromAI('estado', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "canal_o_email"
+          ],
+          "schema": [
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_hora",
+              "displayName": "fecha_hora",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nombre_contacto",
+              "displayName": "nombre_contacto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "empresa",
+              "displayName": "empresa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "canal_o_email",
+              "displayName": "canal_o_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "servicio_interes",
+              "displayName": "servicio_interes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resumen_consulta",
+              "displayName": "resumen_consulta",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        336
+      ],
+      "id": "0dbb484f-300d-499a-ba6a-84c743916ec2",
+      "name": "Registro_Leads_Consultas",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YLDNi9B6z54JBzGh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usá esta herramienta para buscar información oficial sobre los servicios de la agencia, categorías (Web, E-commerce, Marketing, Automatizacion), resumen de alcance, modalidad, plazo estimado, si requiere revisión humana (SI/NO) y notas de restricción. Activá esta herramienta siempre que el usuario pregunte qué hacés, qué incluye un servicio, cuánto tarda o si necesita aprobación humana. NO la uses para guardar datos de clientes.",
+        "documentId": {
+          "__rl": true,
+          "value": "18JyQSx1z4568n65l7f3zGkfFOXkchCCrWleQN8SjkMA",
+          "mode": "list",
+          "cachedResultName": "Agencia_Operacion_Agente",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18JyQSx1z4568n65l7f3zGkfFOXkchCCrWleQN8SjkMA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Catalogo_Servicios",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18JyQSx1z4568n65l7f3zGkfFOXkchCCrWleQN8SjkMA/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        304,
+        336
+      ],
+      "id": "d31c084d-0c6e-45c9-a171-397b98a0987c",
+      "name": "Consultar_Catalogo_Servicios",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YLDNi9B6z54JBzGh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"respuesta\": \"Respuesta clara y cordial para el cliente\",\n  \"escalar\": false,\n  \"motivo_escalamiento\": \"Ninguno\",\n  \"notificar_mail\": false\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        656,
+        336
+      ],
+      "id": "9524c545-53b9-440a-bb11-d7cd981da82d",
+      "name": "Estructura_Respuesta_JSON"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -32,
+        96
+      ],
+      "id": "687b1be0-96fc-477d-8ff0-6604e911e81d",
+      "name": "Llega un mensaje",
+      "webhookId": "f3ec1449-1254-4e21-a2b5-6b3cfb185c30"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "80494d87-9402-4fa8-ae28-9fdb6ce6bdd1",
+              "leftValue": "={{ $json.output.notificar_mail }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        816,
+        208
+      ],
+      "id": "cbcc4fa3-675d-4ad0-9968-2b1349eb7e13",
+      "name": "¿Hay info útil que mandar?"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Escalar si/no",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalar si/no": {
+      "main": [
+        [
+          {
+            "node": "Escalar al soporte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Hay info útil que mandar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registro_Leads_Consultas": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar_Catalogo_Servicios": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estructura_Respuesta_JSON": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Llega un mensaje": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay info útil que mandar?": {
+      "main": [
+        [
+          {
+            "node": "Responder al usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c198ee23-bf63-43a5-b901-6fc8df54bbb4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d2d3dbfe46ba4582f650bf792ebf100da0f1c93822aecbe51b7fe270fb560448"
+  },
+  "nodeGroups": [],
+  "id": "onaWvVemAAnn3fEc",
+  "tags": []
+}
